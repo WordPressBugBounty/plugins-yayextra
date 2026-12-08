@@ -25,14 +25,17 @@ namespace YayExtraScoped;
             <?php 
 // Check if any registered plugin has an inactive license
 $licensing_plugins = \apply_filters('yaycommerce_licensing_plugins', []);
+// Expired is not inactive: Pro keeps working, only updates and support stop.
 $has_inactive_license = \false;
+$has_expired_license = \false;
 foreach ($licensing_plugins as $plugin) {
     $slug = $plugin['slug'] ?? '';
     $key = get_option($slug . '_license_key', '');
     $info = get_option($slug . '_license_info', []);
-    if (empty($key) || empty($info) || 'expired' === ($info['license'] ?? '')) {
+    if (empty($key) || empty($info)) {
         $has_inactive_license = \true;
-        break;
+    } elseif (!\YayExtraScoped\YayCommerce\AdminShell\License\LicenseState::allows_updates($slug)) {
+        $has_expired_license = \true;
     }
 }
 ?>
@@ -48,6 +51,19 @@ echo $has_inactive_license ? '' : 'display:none;';
 ?> </strong>
                     <span><?php 
 \esc_html_e('Please activate your license to start using the Pro version', 'yaycommerce');
+?></span>
+                </span>
+            </div>
+            <div class="yaycommerce-license__important-notice yaycommerce-license__important-notice--expired" style="<?php 
+echo $has_expired_license ? '' : 'display:none;';
+?>">
+                <span><svg viewBox="64 64 896 896" focusable="false" data-icon="info-circle" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M512 64C264.6 64 64 264.6 64 512s200.6 448 448 448 448-200.6 448-448S759.4 64 512 64zm0 820c-205.4 0-372-166.6-372-372s166.6-372 372-372 372 166.6 372 372-166.6 372-372 372z" fill="#1890ff"></path><path d="M512 140c-205.4 0-372 166.6-372 372s166.6 372 372 372 372-166.6 372-372-166.6-372-372-372zm32 588c0 4.4-3.6 8-8 8h-48c-4.4 0-8-3.6-8-8V456c0-4.4 3.6-8 8-8h48c4.4 0 8 3.6 8 8v272zm-32-344a48.01 48.01 0 010-96 48.01 48.01 0 010 96z" fill="#e6f7ff"></path><path d="M464 336a48 48 0 1096 0 48 48 0 10-96 0zm72 112h-48c-4.4 0-8 3.6-8 8v272c0 4.4 3.6 8 8 8h48c4.4 0 8-3.6 8-8V456c0-4.4-3.6-8-8-8z" fill="#1890ff"></path></svg></span>
+                <span>
+                    <strong><?php 
+\esc_html_e('License expired:', 'yaycommerce');
+?> </strong>
+                    <span><?php 
+\esc_html_e('Your Pro features keep working. Renew to keep receiving updates and support.', 'yaycommerce');
 ?></span>
                 </span>
             </div>

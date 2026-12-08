@@ -105,7 +105,7 @@ class Settings {
 					'rest_base'         => 'yayextra/v1',
 					'settings'          => get_option( 'yaye_settings' ),
 					'reviewed'          => get_option( 'yaye_reviewed_flag' ),
-					'currency'  		=> html_entity_decode( get_woocommerce_currency_symbol() ),
+					'currency'  		=> html_entity_decode( get_woocommerce_currency_symbol(), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8' ),
 				)
 			);
 
@@ -128,13 +128,14 @@ class Settings {
 			wp_enqueue_script( 'yayextra-jquery-datetime-picker', YAYE_URL . 'assets/js/jquery.datetimepicker.min.js', array( 'jquery' ), YAYE_VERSION, true );
 
 			// Enqueue script for yayextra process in front end.
-			wp_enqueue_script( YAYE_PREFIX, YAYE_URL . 'assets/js/yayextra.js', array( 'jquery', 'jquery-ui-datepicker', 'yayextra-jquery-datetime-picker' ), YAYE_VERSION, true );
+			// wp-hooks: yayextra.js calls wp.hooks.applyFilters() for prices and date formats.
+			wp_enqueue_script( YAYE_PREFIX, YAYE_URL . 'assets/js/yayextra.js', array( 'jquery', 'jquery-ui-datepicker', 'yayextra-jquery-datetime-picker', 'wp-hooks' ), YAYE_VERSION, true );
 			wp_enqueue_script( 'yayextra-steps', YAYE_URL . 'assets/js/yayextra-steps.js', array( 'jquery', YAYE_PREFIX ), YAYE_VERSION, true );
 			wp_enqueue_script( 'yayextra-accordions', YAYE_URL . 'assets/js/yayextra-accordions.js', array( 'jquery', YAYE_PREFIX ), YAYE_VERSION, true );
 
-			wp_enqueue_media();
+			// No wp_enqueue_media() here: the storefront does not use wp.media (upload fields are a plain <input type="file">).
 
-			$option_set_id_list = $this->get_option_set_id_list();
+			$option_set_id_list = $this->get_frontend_option_set_id_list();
 			$product            = wc_get_product();
 			$price_html         = $product->get_price_html();
 
@@ -148,6 +149,7 @@ class Settings {
 					'date_format'      => get_option( 'date_format' ),
 					'time_format'      => get_option( 'time_format' ),
 					'ajax_url'         => admin_url( 'admin-ajax.php' ),
+					'cart_url'         => wc_get_cart_url(),
 					'nonce'            => wp_create_nonce( 'yaye_nonce' ),
 					'mime_image_types' => esc_attr( implode( ',', Utils::get_mime_image_types() ) ),
 					'wc_currency'      => array(
@@ -166,6 +168,24 @@ class Settings {
 		if ( is_cart() ) {
 			wp_enqueue_script( 'yayextra-other', YAYE_URL . 'assets/js/yayextra_other.js', array( 'jquery' ), YAYE_VERSION, true );
 		}
+	}
+
+	/**
+	 * Option set ids sent to yayextra.js. On a single product page: only the sets of that product.
+	 *
+	 * @return int[]
+	 */
+	public function get_frontend_option_set_id_list() {
+		$ids        = $this->get_option_set_id_list();
+		$product_id = is_product() ? get_queried_object_id() : 0;
+		if ( ! $product_id ) {
+			return $ids;
+		}
+
+		$sets = ProductPage::get_instance()->get_option_set_of_product( $product_id, Utils::get_settings() );
+		$keep = array_map( 'intval', wp_list_pluck( (array) $sets, 'id' ) );
+
+		return array_values( array_intersect( $ids, $keep ) );
 	}
 
 	/**

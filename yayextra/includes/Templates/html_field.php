@@ -20,7 +20,7 @@ if ( ! empty( $data['htmlContent'] ) ) {
 }
 
 echo '<div class="yayextra-option-field-wrap' . ( $class_names ? ' ' . esc_attr( $class_names ) : '' ) . '" data-option-field-id="' . esc_attr( $data['id'] ) . '" data-option-field-type="html">';
-echo '<div class="yayextra-html"><div class="yayextra-html__content">' . Utils::sanitize_option_html( $html_content ) . '</div></div>';
+echo '<div class="yayextra-html"><div class="yayextra-html__content">' . wp_kses_post( Utils::sanitize_option_html( $html_content ) ) . '</div></div>';
 if ( ! empty( $data['description'] ) ) {
 	echo '<p class="yayextra-description">' . wp_kses_post( nl2br( $data['description'] ) ) . '</p>';
 }

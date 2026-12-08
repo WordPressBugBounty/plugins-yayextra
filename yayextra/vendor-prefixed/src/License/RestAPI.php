@@ -54,9 +54,16 @@ class RestAPI
         }
         $license = new License($this->adapter);
         $update_response = $license->update();
-        $return = ['success' => $update_response['success'], 'name' => $this->adapter->get_plugin_name(), 'slug' => $this->adapter->get_plugin_slug()];
+        // The key survives a successful check, an 'expired' answer and a server error.
+        $key_kept = $license->is_active();
+        $return = [
+            // An 'expired' answer is a completed check: the card shows the expired state.
+            'success' => $update_response['success'] || $key_kept && empty($update_response['is_server_error']),
+            'name' => $this->adapter->get_plugin_name(),
+            'slug' => $this->adapter->get_plugin_slug(),
+        ];
         $_plugin = ['slug' => $this->adapter->get_plugin_slug(), 'name' => $this->adapter->get_plugin_name()];
-        if ($update_response['success'] || !empty($update_response['is_server_error'])) {
+        if ($key_kept) {
             ob_start();
             include __DIR__ . '/../../views/license-card.php';
             $return['html'] = ob_get_clean();
@@ -84,6 +91,17 @@ class RestAPI
     }
     public function permission_callback(): bool
     {
-        return current_user_can($this->adapter->get_capability());
+        return current_user_can($this->license_capability());
+    }
+    /**
+     * Capability for the license routes: the adapter's optional get_license_capability(),
+     * else get_capability(), so adapters that predate the method keep their access.
+     */
+    private function license_capability(): string
+    {
+        if (method_exists($this->adapter, 'get_license_capability')) {
+            return (string) $this->adapter->get_license_capability();
+        }
+        return $this->adapter->get_capability();
     }
 }

@@ -30,12 +30,12 @@ if ( 'button' === $trigger_style ) {
 echo '<div id="' . esc_attr( $popup_id ) . '" class="yayextra-popup__overlay" aria-hidden="true" hidden>';
 echo '<div class="yayextra-popup__modal" role="dialog" aria-modal="true" aria-label="' . esc_attr__( 'Popup', 'yayextra' ) . '">';
 echo '<div class="yayextra-popup__header">';
-echo '<div class="yayextra-popup__title">' . Utils::sanitize_option_html( $popup_title ) . '</div>';
+echo '<div class="yayextra-popup__title">' . wp_kses_post( Utils::sanitize_option_html( $popup_title ) ) . '</div>';
 echo '<button type="button" class="yayextra-popup__close" data-yayextra-popup-close aria-label="' . esc_attr__( 'Close popup', 'yayextra' ) . '">';
 echo '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M15 5L5 15M5 5L15 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 echo '</button>';
 echo '</div>';
-echo '<div class="yayextra-popup__body"><div class="yayextra-popup__content">' . Utils::sanitize_option_html( $popup_content ) . '</div></div>';
+echo '<div class="yayextra-popup__body"><div class="yayextra-popup__content">' . wp_kses_post( Utils::sanitize_option_html( $popup_content ) ) . '</div></div>';
 echo '</div>';
 echo '</div>';
 

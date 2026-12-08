@@ -629,7 +629,11 @@ private function migrate_option_set_logic_value( $option_set ) {
 			if ( ! wp_verify_nonce( $nonce, 'yaye_nonce' ) ) {
 				throw new \Exception( __( 'Nonce is invalid', 'yayextra' ) );
 			}
-			$raw        = isset( $_POST['option_set'] ) ? wp_unslash( $_POST['option_set'] ) : '';
+			$raw = '';
+			if ( isset( $_POST['option_set'] ) ) {
+				// JSON string cannot be sanitize_text_field()'d or HTML in option fields is stripped.
+				$raw = wp_unslash( $_POST['option_set'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- decoded below, then sanitized.
+			}
 			$option_set = json_decode( $raw, true );
 			// Only entity-decode the payload if JSON parse failed (do NOT decode string
 			// values like "&lt;a&gt;Lui&lt;/a&gt;" — those must stay literal in the editor).

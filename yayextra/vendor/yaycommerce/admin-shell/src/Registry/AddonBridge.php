@@ -3,6 +3,7 @@
 namespace YayCommerce\AdminShell\Registry;
 
 use YayCommerce\AdminShell\License\License;
+use YayCommerce\AdminShell\License\LicenseState;
 use YayCommerce\AdminShell\License\RestAPI;
 use YayCommerce\AdminShell\Support\Slug;
 
@@ -112,13 +113,7 @@ class AddonBridge {
         if ( empty( $license_key ) ) {
             return 'inactive';
         }
-        $expires = $raw_info['expires'] ?? null;
-        if ( $expires && 'lifetime' !== $expires && 'Not updated' !== $expires ) {
-            if ( strtotime( $expires ) < time() ) {
-                return 'expired';
-            }
-        }
-        return 'valid';
+        return LicenseState::is_past_expiry( $raw_info['expires'] ?? null ) ? 'expired' : 'valid';
     }
 
     /**

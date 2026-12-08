@@ -92,7 +92,12 @@ class LicenseAPI {
                     ];
                 }
             }
-            return [ 'success' => false ];
+            return [
+                'success' => false,
+                'license' => isset( $response->license ) ? (string) $response->license : '',
+                'error'   => isset( $response->error ) ? (string) $response->error : '',
+                'expires' => $response->expires ?? null,
+            ];
         } catch ( \Error $error ) {
             return [
                 'success'         => false,

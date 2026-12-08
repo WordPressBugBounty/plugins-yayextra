@@ -117,7 +117,7 @@ jQuery(document).ready(function () {
     function updateImportantNotice() {
       // If any activate card remains on the page → still has inactive licenses
       var hasInactive = jQuery('.yaycommerce-license-settings .yaycommerce-activate-license-button').length > 0;
-      var $notice = jQuery('.yaycommerce-license__important-notice');
+      var $notice = jQuery('.yaycommerce-license__important-notice').not('.yaycommerce-license__important-notice--expired');
       if (hasInactive) {
         $notice.attr('data-display', 'true').show();
       } else {

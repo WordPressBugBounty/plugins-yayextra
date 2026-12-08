@@ -56,7 +56,7 @@ class LicenseAPI
                     return ['success' => \true, 'license' => $response->license, 'expires' => $response->expires ?? null, 'license_limit' => $response->license_limit ?? 0, 'payment_id' => $response->payment_id ?? '', 'customer_name' => $response->customer_name ?? ''];
                 }
             }
-            return ['success' => \false];
+            return ['success' => \false, 'license' => isset($response->license) ? (string) $response->license : '', 'error' => isset($response->error) ? (string) $response->error : '', 'expires' => $response->expires ?? null];
         } catch (\Error $error) {
             return ['success' => \false, 'is_server_error' => \true];
         }

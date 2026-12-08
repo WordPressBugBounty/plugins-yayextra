@@ -71,6 +71,9 @@ class License
         $response = LicenseAPI::check_license($this->adapter->get_store_url(), $this->adapter->get_item_id(), $license_key);
         if ($response['success']) {
             $this->update_license_info($response);
+        } elseif (self::reports_expired($response)) {
+            // Expired keeps the key: features keep working, updates and support stop.
+            $this->mark_expired($response);
         } elseif (empty($response['is_server_error'])) {
             $this->remove();
         }
@@ -95,13 +98,28 @@ class License
     public function is_expired(): bool
     {
         if ($this->is_active()) {
-            $license_info = $this->get_license_info();
-            $expires = $license_info['expires'] ?? null;
-            if ($expires && 'lifetime' !== $expires && 'Not updated' !== $expires) {
-                return strtotime($expires) < time();
-            }
+            return LicenseState::is_past_expiry($this->get_license_info()['expires'] ?? null);
         }
         return \false;
+    }
+    /**
+     * Whether a failed EDD check says the key is expired (EDD puts it in 'license' or 'error').
+     */
+    private static function reports_expired(array $response): bool
+    {
+        return 'expired' === ($response['license'] ?? '') || 'expired' === ($response['error'] ?? '');
+    }
+    /**
+     * Store the expired status on the existing license info, keeping the key.
+     */
+    private function mark_expired(array $response): void
+    {
+        $info = $this->get_license_info();
+        $info['license'] = 'expired';
+        if (!empty($response['expires'])) {
+            $info['expires'] = $response['expires'];
+        }
+        $this->update_license_info($info);
     }
     public function format_license_key(int $group = 8, string $separator = '-', int $hidden = 20): string
     {

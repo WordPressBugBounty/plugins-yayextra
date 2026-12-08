@@ -604,6 +604,8 @@ class ProductPage {
 				// Update cart option line.
 				$cart_edit_key = sanitize_text_field( $_REQUEST['yaye_cart_edit_key'] );
 				$this->update_cart_option_item( $cart_edit_key, $product_id, $cart_contents, $variation_id );
+				// AJAX add to cart (no redirect): the line is updated, so do not add a new line.
+				return false;
 			} else {
 				// Add extra product.
 				$this->add_extra_product( $product_id, $quantity );
@@ -706,6 +708,7 @@ class ProductPage {
 						$product_price = Utils::get_price_fixed_from_currency_plugin( $product_id, $product->get_price( 'original' ), true); 
 					}
 
+					// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized with map_deep and Utils::sanitize_text_field_preserve_spaces to keep intentional spaces.
 					$option_field_data = map_deep( wp_unslash( $_POST['option_field_data'] ), array( Utils::class, 'sanitize_text_field_preserve_spaces' ) );
 
 					foreach ( $option_field_data as $option_set_id => $option ) {
@@ -878,9 +881,9 @@ class ProductPage {
 
 									$yaye_prod_price_orig  = ! empty( $cart_item['yaye_product_price_original'] ) ? $cart_item['yaye_product_price_original'] : 0;
 									$option_cost = apply_filters( 'yaye_option_cost_display_cart_checkout', Utils::get_price_from_currency_plugin( floatval( $val['option_cost'] ) ), $option_cost_org, $cost_type, $yaye_prod_price_orig, $_product->get_id());
-									$val_string  = $val['option_val'] . ' ( + ' . wc_price( $option_cost ) . ' )';
+									$val_string  = Utils::encode_option_value_tags( $val['option_val'] ) . ' ( + ' . wc_price( $option_cost ) . ' )';
 								} else {
-									$val_string = $val['option_val'];
+									$val_string = Utils::encode_option_value_tags( $val['option_val'] );
 								}
 								array_push( $option_value, $val_string );
 							}
@@ -893,12 +896,12 @@ class ProductPage {
 							if ( isset( $option['option_type'] ) && 'file_upload' === $option['option_type'] ) {
 								$cart_data[] = array(
 									'name'  => $option['option_name'],
-									'value' => '<span class="yaye-option-value"><a href="' . $option['option_value'] . '">' . $option['file_name'] . '</a></span>',
+									'value' => '<span class="yaye-option-value"><a href="' . esc_url( $option['option_value'] ) . '">' . esc_html( $option['file_name'] ) . '</a></span>',
 								);
 							} else {
 								$cart_data[] = array(
 									'name'  => $option['option_name'],
-									'value' => '<span class="yaye-option-value">' . $option['option_value'] . '</span>',
+									'value' => '<span class="yaye-option-value">' . Utils::encode_option_value_tags( $option['option_value'] ) . '</span>',
 								);
 							}
 						}
@@ -983,9 +986,9 @@ class ProductPage {
 
 									$yaye_prod_price_orig  = ! empty( $values['yaye_product_price_original'] ) ? $values['yaye_product_price_original'] : 0;
 									$option_cost = apply_filters( 'yaye_option_cost_display_orders_and_emails', Utils::get_price_from_currency_plugin( floatval( $val['option_cost'] ) ), $option_cost_org, $cost_type, $yaye_prod_price_orig, $product_id );
-									$val_string  = $val['option_val'] . ' ( + ' . wc_price( $option_cost ) . ' )';
+									$val_string  = Utils::encode_option_value_tags( $val['option_val'] ) . ' ( + ' . wc_price( $option_cost ) . ' )';
 								} else {
-									$val_string = $val['option_val'];
+									$val_string = Utils::encode_option_value_tags( $val['option_val'] );
 								}
 								array_push( $option_value, $val_string );
 
@@ -1016,9 +1019,9 @@ class ProductPage {
 						} else {
 
 							if ( isset( $option['option_type'] ) && 'file_upload' === $option['option_type'] ) {
-								$option_value = '<a href="' . $option['option_value'] . '">' . $option['file_name'] . '</a>';
+								$option_value = '<a href="' . esc_url( $option['option_value'] ) . '">' . esc_html( $option['file_name'] ) . '</a>';
 							} else {
-								$option_value = $option['option_value'];
+								$option_value = Utils::encode_option_value_tags( $option['option_value'] );
 							}
 
 							$item->add_meta_data( $option['option_name'], $option_value );
@@ -2103,11 +2106,41 @@ class ProductPage {
 		$product_names[] = ( $product_quantity > 1 ? absint( $product_quantity ) . ' &times; ' : '' ) . sprintf( _x( '&ldquo;%s&rdquo;', 'Item name in quotes', 'woocommerce' ), wp_strip_all_tags( get_the_title( $product_id ) ) );
 		/* translators: %s: product quantity */
 		$added_text = sprintf( esc_html( _n( '%s has been updated.', '%s have been updated.', $product_quantity, 'yayextra' ) ), wc_format_list_of_items( array_filter( $product_names ) ) );
+		if ( $this->is_ajax_add_to_cart_request() ) {
+			// The AJAX response (e.g. Blocksy) prints the notices before the fragments. Add the notice after that, so it shows on the cart page (yayextra.js goes there).
+			add_filter(
+				'woocommerce_add_to_cart_fragments',
+				function ( $fragments ) use ( $added_text ) {
+					wc_add_notice( $added_text, 'success' );
+					return $fragments;
+				}
+			);
+			// The AJAX response expects JSON with fresh cart fragments, not a redirect.
+			return;
+		}
+
 		wc_add_notice( $added_text, 'success' );
 
 		$cart_redirect = function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : WC()->cart->get_cart_url();
 		wp_safe_redirect( $cart_redirect );
 		exit;
+	}
+
+	/**
+	 * Check if the add to cart request is sent by AJAX (fetch / XHR), not by a normal form submit.
+	 */
+	private function is_ajax_add_to_cart_request() {
+		if ( wp_doing_ajax() || isset( $_REQUEST['blocksy_add_to_cart'] ) ) {
+			return true;
+		}
+
+		if ( isset( $_SERVER['HTTP_X_REQUESTED_WITH'] ) && 'xmlhttprequest' === strtolower( sanitize_text_field( wp_unslash( $_SERVER['HTTP_X_REQUESTED_WITH'] ) ) ) ) {
+			return true;
+		}
+
+		// A normal form submit sends "navigate". fetch / XHR send "cors" or "same-origin".
+		$fetch_mode = isset( $_SERVER['HTTP_SEC_FETCH_MODE'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_SEC_FETCH_MODE'] ) ) : '';
+		return '' !== $fetch_mode && 'navigate' !== $fetch_mode;
 	}
 
 	/**

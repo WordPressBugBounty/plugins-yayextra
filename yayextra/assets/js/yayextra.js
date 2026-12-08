@@ -13,6 +13,14 @@
       }
     );
 
+    // Edit option field by AJAX add to cart (e.g. Blocksy): the cart line is updated, go to the cart page.
+    $(document.body).on("added_to_cart", function (_, fragments, cartHash, button) {
+      const form = button && button.length ? button.closest("form.cart") : $();
+      if (form.find('input[name="yaye_cart_edit_key"]').length && YAYE_CLIENT_DATA.cart_url) {
+        window.location.href = YAYE_CLIENT_DATA.cart_url;
+      }
+    });
+
     $.each(optionSetList, function (_, optionSet) {
       if (1 === parseInt(optionSet.status)) {
         const optionSetId = optionSet.id;
@@ -262,7 +270,7 @@
       });
     }
 
-    $(document).mousedown(function (e) {
+    $(document).on("mousedown", function (e) {
       if ($(e.target).closest(".yayextra-datetimepicker").length === 0) {
         $(".yayextra-time-picker").hide();
       }

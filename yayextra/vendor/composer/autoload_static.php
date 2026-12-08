@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit792e534676c74943949de49b5c21eabe
+class ComposerStaticInit6ed7069feea28a4c538820f1723aea59
 {
     public static $prefixLengthsPsr4 = array (
         'Y' => 
@@ -30,6 +30,7 @@ class ComposerStaticInit792e534676c74943949de49b5c21eabe
         'YayCommerce\\AdminShell\\License\\License' => __DIR__ . '/..' . '/yaycommerce/admin-shell/src/License/License.php',
         'YayCommerce\\AdminShell\\License\\LicenseAPI' => __DIR__ . '/..' . '/yaycommerce/admin-shell/src/License/LicenseAPI.php',
         'YayCommerce\\AdminShell\\License\\LicenseHandler' => __DIR__ . '/..' . '/yaycommerce/admin-shell/src/License/LicenseHandler.php',
+        'YayCommerce\\AdminShell\\License\\LicenseState' => __DIR__ . '/..' . '/yaycommerce/admin-shell/src/License/LicenseState.php',
         'YayCommerce\\AdminShell\\License\\PluginInfoFactory' => __DIR__ . '/..' . '/yaycommerce/admin-shell/src/License/PluginInfoFactory.php',
         'YayCommerce\\AdminShell\\License\\RestAPI' => __DIR__ . '/..' . '/yaycommerce/admin-shell/src/License/RestAPI.php',
         'YayCommerce\\AdminShell\\Menu\\ExternalPluginMenuAdapter' => __DIR__ . '/..' . '/yaycommerce/admin-shell/src/Menu/ExternalPluginMenuAdapter.php',
@@ -58,6 +59,7 @@ class ComposerStaticInit792e534676c74943949de49b5c21eabe
         'YayExtraScoped\\YayCommerce\\AdminShell\\License\\License' => __DIR__ . '/../..' . '/vendor-prefixed/src/License/License.php',
         'YayExtraScoped\\YayCommerce\\AdminShell\\License\\LicenseAPI' => __DIR__ . '/../..' . '/vendor-prefixed/src/License/LicenseAPI.php',
         'YayExtraScoped\\YayCommerce\\AdminShell\\License\\LicenseHandler' => __DIR__ . '/../..' . '/vendor-prefixed/src/License/LicenseHandler.php',
+        'YayExtraScoped\\YayCommerce\\AdminShell\\License\\LicenseState' => __DIR__ . '/../..' . '/vendor-prefixed/src/License/LicenseState.php',
         'YayExtraScoped\\YayCommerce\\AdminShell\\License\\PluginInfoFactory' => __DIR__ . '/../..' . '/vendor-prefixed/src/License/PluginInfoFactory.php',
         'YayExtraScoped\\YayCommerce\\AdminShell\\License\\RestAPI' => __DIR__ . '/../..' . '/vendor-prefixed/src/License/RestAPI.php',
         'YayExtraScoped\\YayCommerce\\AdminShell\\Menu\\ExternalPluginMenuAdapter' => __DIR__ . '/../..' . '/vendor-prefixed/src/Menu/ExternalPluginMenuAdapter.php',
@@ -84,9 +86,9 @@ class ComposerStaticInit792e534676c74943949de49b5c21eabe
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit792e534676c74943949de49b5c21eabe::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit792e534676c74943949de49b5c21eabe::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit792e534676c74943949de49b5c21eabe::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit6ed7069feea28a4c538820f1723aea59::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit6ed7069feea28a4c538820f1723aea59::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit6ed7069feea28a4c538820f1723aea59::$classMap;
 
         }, null, ClassLoader::class);
     }

@@ -1,6 +1,17 @@
 #!/usr/bin/env bash
-# Fetch latest admin-shell + rebuild vendor-prefixed/.
-# Run from the plugin root: ./vendor/bin/yaycommerce-prerelease
+# Rebuild vendor-prefixed/ for a release. Run from the plugin root.
+#
+#   ./vendor/bin/yaycommerce-prerelease --stage <staging-dir>
+#       Recommended. Touches nothing in the plugin root: scopes the admin-shell version already
+#       installed in vendor/ into <staging-dir>/vendor-prefixed, then warns if that differs from
+#       the plugin's committed vendor-prefixed/ (run `composer shell-update` and commit). The
+#       release script then runs `composer dump-autoload --no-dev` inside <staging-dir>.
+#
+#   ./vendor/bin/yaycommerce-prerelease
+#       Legacy, kept for release scripts written before --stage. Same contract as before:
+#       fetches the latest admin-shell, rebuilds vendor-prefixed/ in the plugin root and leaves
+#       vendor/ installed --no-dev. The rebuild is now a temp-folder swap, so the live site never
+#       loses vendor-prefixed/ mid-run.
 set -euo pipefail
 
 PLUGIN_ROOT="$(pwd)"
@@ -10,8 +21,47 @@ if [ ! -f "$PLUGIN_ROOT/composer.json" ]; then
 fi
 cd "$PLUGIN_ROOT"
 
+SCOPE_BIN="vendor/yaycommerce/admin-shell/bin/yaycommerce-scope"
+
+# ==================== --stage <dir> ====================
+if [ "${1:-}" = "--stage" ]; then
+    STAGE_DIR="${2:-}"
+    if [ -z "$STAGE_DIR" ]; then
+        echo "[yaycommerce] ERROR: usage: yaycommerce-prerelease --stage <staging-dir>"
+        exit 1
+    fi
+    mkdir -p "$STAGE_DIR"
+    STAGE_DIR="$(cd "$STAGE_DIR" && pwd)"
+    case "$STAGE_DIR" in
+        "$PLUGIN_ROOT")
+            echo "[yaycommerce] ERROR: --stage must not be the plugin root"
+            exit 1
+            ;;
+    esac
+
+    bash "$SCOPE_BIN" "$STAGE_DIR/vendor-prefixed"
+
+    if [ ! -d vendor-prefixed ]; then
+        echo "[yaycommerce] WARNING: the plugin has no vendor-prefixed/ — run \`composer shell-update\` and commit it."
+    elif ! diff -rq vendor-prefixed "$STAGE_DIR/vendor-prefixed" > /dev/null 2>&1; then
+        echo "[yaycommerce] WARNING: the committed vendor-prefixed/ differs from this release build:"
+        diff -rq vendor-prefixed "$STAGE_DIR/vendor-prefixed" | sed 's/^/    /' | head -20 || true
+        echo "[yaycommerce]          Run \`composer shell-update\` and commit vendor-prefixed/ so git matches the zip."
+    fi
+
+    echo "[yaycommerce] Done. $STAGE_DIR/vendor-prefixed is ready; the plugin root was not changed."
+    exit 0
+fi
+
+if [ -n "${1:-}" ]; then
+    echo "[yaycommerce] ERROR: unknown argument '$1'. Usage: yaycommerce-prerelease [--stage <staging-dir>]"
+    exit 1
+fi
+
+# ==================== legacy: in the plugin root ====================
+echo "[yaycommerce] NOTE: in-place prerelease; prefer \`yaycommerce-prerelease --stage <dir>\` so the plugin root is left alone."
 echo "[yaycommerce] Updating admin-shell to latest..."
-rm -rf vendor-prefixed
+# The composer.json classmap lists vendor-prefixed/src; it must exist for composer to run.
 mkdir -p vendor-prefixed/src
 if [ -f composer.lock ]; then
     composer update yaycommerce/admin-shell
@@ -74,17 +124,16 @@ return [
     ],
 ];
 SCOPER;
+if ( $content === $new_content ) {
+    echo "  [skip] scoper.inc.php (already up to date)\n";
+    exit( 0 );
+}
 file_put_contents( $scoper_path, $new_content );
 echo "  [updated] scoper.inc.php (prefix: {$prefix}, adapter: {$adapter_class})\n";
 PHPEOF
 
-echo "[yaycommerce] Running PHP-Scoper..."
-rm -rf vendor-prefixed
-mkdir -p vendor-prefixed/src
-./vendor/bin/php-scoper add-prefix --output-dir=vendor-prefixed --force
-
-echo "[yaycommerce] Copying assets..."
-cp -r vendor/yaycommerce/admin-shell/assets vendor-prefixed/assets
+echo "[yaycommerce] Running PHP-Scoper (temp folder + swap, assets included)..."
+bash "$SCOPE_BIN" vendor-prefixed
 
 echo "[yaycommerce] Regenerating autoload (production only)..."
 composer install --no-dev --optimize-autoloader --classmap-authoritative

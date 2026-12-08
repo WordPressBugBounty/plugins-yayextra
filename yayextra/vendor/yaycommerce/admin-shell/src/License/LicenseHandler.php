@@ -35,6 +35,10 @@ class LicenseHandler {
         $this->license = new License( $adapter );
         new RestAPI( $adapter );
 
+        // The daily check runs from wp-cron.php, which is not an admin request,
+        // so its callback must be attached on every request.
+        $this->register_cron_callback();
+
         if ( is_admin() ) {
             $this->do_hooks();
             $this->do_cron_job();
@@ -77,9 +81,12 @@ class LicenseHandler {
         // REST API handles all license actions. No legacy POST handling needed.
     }
 
-    public function do_cron_job(): void {
+    public function register_cron_callback(): void {
         add_filter( 'cron_schedules', [ $this, 'custom_schedules' ] );
         add_action( 'check_license_cron_' . $this->adapter->get_plugin_slug(), [ $this, 'check_license_cron_run' ] );
+    }
+
+    public function do_cron_job(): void {
         $cron_hook = 'check_license_cron_' . $this->adapter->get_plugin_slug();
         if ( ! wp_next_scheduled( $cron_hook ) ) {
             wp_schedule_event( time(), 'daily', $cron_hook );

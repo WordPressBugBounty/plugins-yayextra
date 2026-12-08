@@ -2,6 +2,7 @@
 
 namespace YayExtraScoped\YayCommerce\AdminShell\Registry;
 
+use YayExtraScoped\YayCommerce\AdminShell\License\LicenseState;
 /**
  * Reads the legacy yaycommerce_licensing_plugins filter at priority 999
  * (after all legacy plugins register at priority 100) and converts each
@@ -93,12 +94,6 @@ class LegacyBridge
         if (empty($license_key)) {
             return 'inactive';
         }
-        $expires = $raw_info['expires'] ?? null;
-        if ($expires && 'lifetime' !== $expires && 'Not updated' !== $expires) {
-            if (strtotime($expires) < time()) {
-                return 'expired';
-            }
-        }
-        return 'valid';
+        return LicenseState::is_past_expiry($raw_info['expires'] ?? null) ? 'expired' : 'valid';
     }
 }

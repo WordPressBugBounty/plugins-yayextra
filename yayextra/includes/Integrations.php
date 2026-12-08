@@ -3,6 +3,7 @@ namespace YayExtra;
 
 // use YayExtra\Integrations\YayCurrency;
 use YayExtra\Integrations\WooCommerceNameYourPrice;
+use YayExtra\Integrations\BookingsForWooCommerce;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -30,6 +31,7 @@ class Integrations {
 	public function __construct() {
 		// new YayCurrency();
 		new WooCommerceNameYourPrice();
+		new BookingsForWooCommerce();
 	}
 }
 

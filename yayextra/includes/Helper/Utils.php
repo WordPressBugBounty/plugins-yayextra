@@ -40,6 +40,22 @@ class Utils {
 	}
 
 	/**
+	 * Encode "<" in a visitor option value before it goes into HTML (cart, order item meta).
+	 * Without "<" no tag can start. Other characters stay as they are, so plain text exports and emails do not change.
+	 *
+	 * @param mixed $value Option value.
+	 *
+	 * @return string
+	 */
+	public static function encode_option_value_tags( $value ) {
+		if ( is_array( $value ) || is_object( $value ) ) {
+			return '';
+		}
+
+		return str_replace( '<', '&lt;', (string) $value );
+	}
+
+	/**
 	 * Like sanitize_text_field, but does not collapse spaces between words.
 	 *
 	 * @param mixed $value Value to sanitize.
@@ -57,6 +73,8 @@ class Utils {
 			$filtered = wp_pre_kses_less_than( $filtered );
 			$filtered = wp_strip_all_tags( $filtered );
 			$filtered = str_replace( "<\n", "\n", $filtered );
+			// strip_tags() keeps "< tag" (space after "<") as text, but kses turns it back into a real tag. Encode every "<" left.
+			$filtered = str_replace( '<', '&lt;', $filtered );
 		}
 
 		$filtered = preg_replace( '/[\r\n\t]+/', ' ', $filtered );

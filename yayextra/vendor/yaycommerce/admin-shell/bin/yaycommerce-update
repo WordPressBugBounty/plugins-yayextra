@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Update admin-shell package and rebuild vendor-prefixed (dev mode)
 # Run from the plugin root: ./vendor/bin/yaycommerce-update
+# vendor-prefixed/ is rebuilt in a temp folder and swapped in (yaycommerce-scope), so a live
+# site never loses it mid-run. The result is meant to be committed.
 set -euo pipefail
 
 # Resolve to the plugin root (where composer.json lives), not the package dir
@@ -12,7 +14,7 @@ fi
 cd "$PLUGIN_ROOT"
 
 echo "[yaycommerce] Updating admin-shell..."
-rm -rf vendor-prefixed
+# The composer.json classmap lists vendor-prefixed/src; it must exist for composer to run.
 mkdir -p vendor-prefixed/src
 if [ -f composer.lock ]; then
     composer update yaycommerce/admin-shell
@@ -75,15 +77,16 @@ return [
     ],
 ];
 SCOPER;
+if ( $content === $new_content ) {
+    echo "  [skip] scoper.inc.php (already up to date)\n";
+    exit( 0 );
+}
 file_put_contents( $scoper_path, $new_content );
 echo "  [updated] scoper.inc.php (prefix: {$prefix}, adapter: {$adapter_class})\n";
 PHPEOF
 
 echo "[yaycommerce] Rebuilding vendor-prefixed..."
-rm -rf vendor-prefixed
-mkdir -p vendor-prefixed/src
-./vendor/bin/php-scoper add-prefix --output-dir=vendor-prefixed --force
-cp -r vendor/yaycommerce/admin-shell/assets vendor-prefixed/assets
+bash vendor/yaycommerce/admin-shell/bin/yaycommerce-scope vendor-prefixed
 composer dump-autoload --classmap-authoritative
 
 echo "[yaycommerce] Done!"

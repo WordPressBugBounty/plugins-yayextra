@@ -52,49 +52,59 @@ add_action( 'plugins_loaded', function() {
 
 > **Note:** The adapter class name is derived from your slug to prevent collisions when multiple YayCommerce plugins are active. E.g. `yaymail` → `YaymailPluginAdapter`, `yay_currency` → `YayCurrencyPluginAdapter`.
 
-Finally, build for the first time:
+Finally, build for the first time and commit the result:
 
 ```bash
 ./vendor/bin/yaycommerce-update
+git add vendor-prefixed
 ```
 
 ---
 
 ## 2. Update (during development)
 
-When the admin-shell has a new version on GitHub:
+`vendor-prefixed/` is **committed** to the plugin repo, so a fresh clone only needs `composer install`. Your dev script should not rebuild it. When the admin-shell has a new version on GitHub, run:
 
 ```bash
-./vendor/bin/yaycommerce-update
+./vendor/bin/yaycommerce-update     # or: composer shell-update
+git add vendor-prefixed && git commit -m "Update admin-shell"
 ```
 
-Fetches the latest version + rebuilds `vendor-prefixed/`. Dev environment stays intact.
+This fetches the latest version and rebuilds `vendor-prefixed/`. The rebuild goes into a temp folder that is swapped in only once it is complete (`yaycommerce-scope`), so a site running the plugin never sees `vendor-prefixed/` missing, and a failed scoper run leaves the old copy in place.
 
-Both `yaycommerce-update` and `yaycommerce-prerelease` also bump the build tools to their latest versions (`composer require --dev humbug/php-scoper thecodingmachine/safe -W`), so a stale `composer.lock` pin never blocks a PHP-Scoper upgrade.
+`yaycommerce-update` also bumps the build tools to their latest versions (`composer require --dev humbug/php-scoper thecodingmachine/safe -W`), so a stale `composer.lock` pin never blocks a PHP-Scoper upgrade. `scoper.inc.php` is rewritten only when it differs from the template.
 
 ---
 
 ## 3. Release (before packaging)
 
-Add one line to your release script before the ZIP/packaging step:
+Copy the plugin into a staging folder, then scope into that folder:
 
 ```bash
-./vendor/bin/yaycommerce-prerelease
+./vendor/bin/yaycommerce-prerelease --stage "$STAGE_DIR"
+composer dump-autoload --no-dev --classmap-authoritative --working-dir="$STAGE_DIR"
 ```
 
-This fetches the latest admin-shell + rebuilds `vendor-prefixed/` in one command. Dev environment stays intact — no need to restore anything after.
+`--stage` never changes the plugin root: no `composer update`, no `composer install --no-dev`, no `scoper.inc.php` rewrite. It scopes the admin-shell version already in `vendor/` into `$STAGE_DIR/vendor-prefixed`, and warns if that differs from the committed `vendor-prefixed/` (run `composer shell-update` and commit). The staging folder needs `composer.json`, `vendor/autoload.php` and `vendor/composer/` for the `dump-autoload`.
 
-Example in your release script:
+Example:
 
 ```bash
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+STAGE_DIR=release/my-plugin
+rm -rf "$STAGE_DIR" && mkdir -p "$STAGE_DIR/vendor"
+cp -r includes assets composer.json my-plugin.php "$STAGE_DIR/"
+cp -r vendor/autoload.php vendor/composer "$STAGE_DIR/vendor/"
 
-./vendor/bin/yaycommerce-prerelease    # ← ensures latest admin-shell + clean build
+./vendor/bin/yaycommerce-prerelease --stage "$STAGE_DIR"
+composer dump-autoload --no-dev --classmap-authoritative --working-dir="$STAGE_DIR"
 
-# ... your existing packaging steps (ZIP, upload, etc.)
+# ... zip "$STAGE_DIR"
 ```
+
+**Legacy:** `./vendor/bin/yaycommerce-prerelease` with no argument keeps its old contract for release scripts written before 2.10: it fetches the latest admin-shell, rebuilds `vendor-prefixed/` in the plugin root (now via the temp-folder swap) and leaves `vendor/` installed `--no-dev`, which removes PHP-Scoper and PHPUnit from your dev `vendor/` until the next `composer install`.
 
 ---
 
@@ -103,8 +113,10 @@ cd "$(dirname "$0")/.."
 | Command | When | What it does |
 |---|---|---|
 | `vendor/bin/yaycommerce-init` | First time | Wizard → generates adapter, scoper config, .gitignore |
-| `vendor/bin/yaycommerce-update` | During dev | Fetch latest + rebuild `vendor-prefixed/` |
-| `vendor/bin/yaycommerce-prerelease` | Before release | Fetch latest + rebuild (same as update, for release scripts) |
+| `vendor/bin/yaycommerce-update` | New admin-shell version | Fetch latest + rebuild `vendor-prefixed/` (atomic swap); commit the result |
+| `vendor/bin/yaycommerce-prerelease --stage <dir>` | Release | Scope into `<dir>/vendor-prefixed`; plugin root untouched; warns if the committed copy is stale |
+| `vendor/bin/yaycommerce-prerelease` | Release (legacy) | Fetch latest + rebuild in the plugin root + `composer install --no-dev` |
+| `vendor/bin/yaycommerce-scope [dir]` | Used by the two above | Scope into a temp folder, swap into `dir` (default `vendor-prefixed`) only if complete |
 
 ### `yaycommerce-init` Options
 
@@ -205,7 +217,7 @@ zip -r plugin.zip plugin/ \
 - **Other Plugins** recommendation page (hides already-active plugins)
 - **Help page** with support links
 - **LegacyBridge** compatibility with un-migrated plugins
-- **Important notice banner** on Licenses page when any plugin is inactive
+- **Important notice banner** on Licenses page when any plugin is inactive, and a separate "renew for updates" banner when one is expired
 
 ---
 
@@ -245,6 +257,38 @@ These are **optional** — detected via `method_exists()`, NOT declared on the i
 | `get_item_id()` | EDD download ID | `4216` |
 | `get_store_url()` | EDD store URL | `'https://yaycommerce.com/'` |
 | `get_store_link()` | Product page URL | `'https://yaycommerce.com/yaymail-...'` |
+
+#### Optional methods (license)
+
+**Optional** — detected via `method_exists()`, NOT declared on the interface, so existing adapters need no changes.
+
+| Method | Purpose | Default if absent |
+|---|---|---|
+| `get_license_capability(): string` | Capability for the `{slug}/v1/license/*` REST routes, so the menu can open to a wider role (e.g. shop managers) while license management stays with admins | `get_capability()` |
+
+### License policy (2.9+)
+
+An expired license stops **updates and support**. It never switches off Pro features.
+
+| State | Pro features | Updates / support |
+|---|---|---|
+| No key activated on this site | Off | Off |
+| Active, before the expiry date | On | On |
+| Expired (date passed, or EDD answers `expired`) | **On** | Off, with a "Renew" notice |
+| Revoked (`disabled`), wrong product, or `site_inactive` | Off (key is removed) | Off |
+
+Gate Pro code on the adapter's static `is_licensed()`. The generated version delegates to `LicenseState::allows_features( $slug )`:
+
+```php
+public static function is_licensed(): bool {
+    if ( class_exists( '\YayMailScoped\YayCommerce\AdminShell\License\LicenseState' ) ) {
+        return \YayMailScoped\YayCommerce\AdminShell\License\LicenseState::allows_features( 'yaymail' );
+    }
+    return ! empty( get_option( 'yaymail_license_key', '' ) ) && ! empty( get_option( 'yaymail_license_info', [] ) );
+}
+```
+
+Adapters generated before 2.9 return false when the stored license is `expired`. Replace that method body by hand. Don't re-run `yaycommerce-init --force`, which regenerates the whole adapter.
 
 ### Auto-detection
 

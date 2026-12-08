@@ -4,8 +4,8 @@ Donate link: https://yaycommerce.com/yayextra-woocommerce-extra-product-options/
 Tags: product addons, woocommerce product options, woocommerce product fields, product customizer, extra product options
 Requires at least: 6.2
 Requires PHP: 7.2
-Tested up to: 7.1
-Stable tag: 2.1.0
+Tested up to: 7.2
+Stable tag: 2.1.1
 License: GPL-2.0+
 License URI: http://www.gnu.org/licenses/gpl-2.0.txt
 
@@ -134,6 +134,12 @@ Yes, this feature is called Linked Product in YayExtra Pro settings. You can upg
 13. Settings to control the price display and export/import your options
 
 == Changelog ==
+
+= Dec 8, 2026 - Version 2.1.1 =
+- Fixed: Issue about a minicart not update when edit option field.
+- Fixed: Compatibility between YayExtra and Bookings for WooCommerce.
+- Fixed: Stored XSS from text option values in cart and order meta.
+- Updated: Load only the product’s option sets and no media library on the product page.
 
 = Sep 9, 2026 - Version 2.1.0 =
 - Added: Steps/Accordions layout (Pro)

@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Scope admin-shell into a folder without ever leaving it missing or half-written.
+# Run from the plugin root: ./vendor/bin/yaycommerce-scope [output-dir]   (default: vendor-prefixed)
+#
+# PHP-Scoper writes into a temp folder next to <output-dir>; only a complete build (src/License
+# present) is swapped in, with two renames. A live site that loads <output-dir> through the
+# Composer classmap never sees it deleted for the length of a scoper run, and a failed run leaves
+# the old folder untouched. Used by yaycommerce-update and yaycommerce-prerelease.
+set -euo pipefail
+
+PLUGIN_ROOT="$(pwd)"
+if [ ! -f "$PLUGIN_ROOT/composer.json" ] || [ ! -f "$PLUGIN_ROOT/scoper.inc.php" ]; then
+    echo "[yaycommerce] ERROR: Run this from your plugin root (where composer.json and scoper.inc.php are)"
+    exit 1
+fi
+if [ ! -x "$PLUGIN_ROOT/vendor/bin/php-scoper" ]; then
+    echo "[yaycommerce] ERROR: vendor/bin/php-scoper missing — run: composer require --dev humbug/php-scoper thecodingmachine/safe"
+    exit 1
+fi
+
+OUT="${1:-vendor-prefixed}"
+OUT="${OUT%/}"
+mkdir -p "$(dirname "$OUT")"
+OUT_PARENT="$(cd "$(dirname "$OUT")" && pwd)"
+OUT_NAME="$(basename "$OUT")"
+OUT="$OUT_PARENT/$OUT_NAME"
+TMP="$(mktemp -d "$OUT_PARENT/.$OUT_NAME.tmp.XXXXXX")"
+OLD="$OUT_PARENT/.$OUT_NAME.old.$$"
+trap 'rm -rf "$TMP" "$OLD"' EXIT
+
+echo "[yaycommerce] Scoping admin-shell into $OUT_NAME/ (via temp folder)..."
+"$PLUGIN_ROOT/vendor/bin/php-scoper" add-prefix --config="$PLUGIN_ROOT/scoper.inc.php" --output-dir="$TMP" --force --no-interaction
+cp -r "$PLUGIN_ROOT/vendor/yaycommerce/admin-shell/assets" "$TMP/assets"
+
+if [ ! -d "$TMP/src/License" ]; then
+    echo "[yaycommerce] ERROR: scoped output has no src/License — scoper failed, $OUT_NAME/ left unchanged"
+    exit 1
+fi
+
+# mktemp -d creates 0700; give the folder the usual permissions before it goes live.
+chmod 755 "$TMP"
+if [ -e "$OUT" ]; then
+    mv "$OUT" "$OLD"
+fi
+mv "$TMP" "$OUT"
+echo "[yaycommerce] $OUT_NAME/ swapped in."
