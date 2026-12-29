@@ -40,8 +40,9 @@ class Utils {
 	}
 
 	/**
-	 * Encode "<" in a visitor option value before it goes into HTML (cart, order item meta).
-	 * Without "<" no tag can start. Other characters stay as they are, so plain text exports and emails do not change.
+	 * Encode "<" and "%XX" in a visitor option value before it goes into HTML (cart, order item meta).
+	 * Without "<" no tag can start. WooCommerce runs rawurldecode() on order item meta, so "%3C" is the same as "<" there.
+	 * Other characters stay as they are, so plain text exports and emails do not change.
 	 *
 	 * @param mixed $value Option value.
 	 *
@@ -52,7 +53,38 @@ class Utils {
 			return '';
 		}
 
-		return str_replace( '<', '&lt;', (string) $value );
+		return self::encode_percent_octets( str_replace( '<', '&lt;', (string) $value ) );
+	}
+
+	/**
+	 * Encode the "%" of each percent-encoded octet ("%3C" -> "&#37;3C"), so that a later rawurldecode() cannot make a character from it.
+	 * A "%" that is not followed by two hex digits ("100% cotton") stays as it is.
+	 *
+	 * @param mixed $value Value.
+	 *
+	 * @return string
+	 */
+	public static function encode_percent_octets( $value ) {
+		if ( is_array( $value ) || is_object( $value ) ) {
+			return '';
+		}
+
+		return preg_replace( '/%(?=[0-9a-f]{2})/i', '&#37;', (string) $value );
+	}
+
+	/**
+	 * Text form of a choice value (checkbox, radio, dropdown...) used to compare a posted value with the configured one.
+	 * Not for output.
+	 *
+	 * @param mixed $value Choice value.
+	 *
+	 * @return string
+	 */
+	public static function normalize_choice_value( $value ) {
+		$value = html_entity_decode( self::sanitize_text_field_preserve_spaces( $value ), ENT_QUOTES, 'UTF-8' );
+		$value = preg_replace( '/\s+/', ' ', $value );
+
+		return trim( $value );
 	}
 
 	/**
@@ -103,6 +135,10 @@ class Utils {
 		// extract( $wp_query->query_vars, EXTR_SKIP );
 		// }
 		// extract( $params, EXTR_SKIP );
+		// No template (for example an option type of the Pro version): show nothing.
+		if ( ! file_exists( $_template_file ) ) {
+			return;
+		}
 		include $_template_file;
 	}
 

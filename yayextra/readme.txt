@@ -5,7 +5,7 @@ Tags: product addons, woocommerce product options, woocommerce product fields, p
 Requires at least: 6.2
 Requires PHP: 7.2
 Tested up to: 7.2
-Stable tag: 2.1.1
+Stable tag: 2.2.0
 License: GPL-2.0+
 License URI: http://www.gnu.org/licenses/gpl-2.0.txt
 
@@ -135,7 +135,35 @@ Yes, this feature is called Linked Product in YayExtra Pro settings. You can upg
 
 == Changelog ==
 
-= Dec 8, 2026 - Version 2.1.1 =
+= Dec 29, 2026 - Version 2.2.0 =
+- Added: Switch, Range slider, Color picker, Phone, Location picker, Domain, Dropdown (multi selectable) option types (Pro)
+- Added: Option set templates (Pro)
+- Added: Edit options in the cart with a popup (Pro)
+- Added: Additional cost for input fields, per character or per unit (Pro)
+- Added: Date rules and WordPress date formats for Date Picker (Pro)
+- Added: Select all / Clear all for multi selectable types (Pro)
+- Added: Search in Dropdown options (Pro)
+- Added: Field width and Hide label settings (Pro)
+- Added: Maximum file size for File Upload and Image Upload (Pro)
+- Added: Show an option set to all customers, logged-in customers or guests (Pro)
+- Added: Assign products by attribute and attribute value (Pro)
+- Added: Conditional logic based on the product variation (Pro)
+- Improved: Do not save an option that has values with the same name, show the error at the name field
+- Improved: Show a message when the status of an option set is changed
+- Improved: Load only the option sets of the current product, for a faster product page
+- Fixed: Security issue in option values
+- Fixed: Edit in cart selected all values that have the same name
+- Fixed: Option total was not updated after an edit in the cart
+- Fixed: JS error when customers select more values than the limit
+- Fixed: Add to cart button that kept loading when a required option was empty
+- Fixed: Option showed the settings of another option after a delete or a drag
+- Fixed: Save Changes stayed disabled after the last conditional logic was deleted
+- Fixed: Upload size limit was rounded down
+- Fixed: PHP warning in Swatches when the product has no featured image
+- Fixed: File upload validation
+- Fixed: jQuery Migrate warnings in Time Picker
+
+= Dec 8, 2026 – Version 2.1.1 =
 - Fixed: Issue about a minicart not update when edit option field.
 - Fixed: Compatibility between YayExtra and Bookings for WooCommerce.
 - Fixed: Stored XSS from text option values in cart and order meta.

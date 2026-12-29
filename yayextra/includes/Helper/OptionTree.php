@@ -30,6 +30,13 @@ class OptionTree {
 		'popup',
 		'product_list',
 		'link',
+		'dropdown_multi',
+		'switch',
+		'range_slider',
+		'color_picker',
+		'phone',
+		'location_picker',
+		'domain',
 	);
 
 	/**

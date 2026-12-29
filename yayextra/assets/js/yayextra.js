@@ -276,6 +276,26 @@
       }
     });
 
+    // The browser blocked the submit (required or invalid option field): there is no page reload,
+    // so undo the loading state that themes (e.g. Brandy) add to the add to cart button on click.
+    $("form.cart").each(function () {
+      const form = this;
+      form.addEventListener(
+        "invalid",
+        function () {
+          setTimeout(function () {
+            const $button = $(form).find(".single_add_to_cart_button");
+            $button.removeClass("loading").find(".brandy-loader").remove();
+            // Keep "disabled" when WooCommerce set it (no variation selected / unavailable).
+            if (!$button.is(".wc-variation-selection-needed, .wc-variation-is-unavailable")) {
+              $button.removeClass("disabled");
+            }
+          }, 0);
+        },
+        true
+      );
+    });
+
     // Change product image - start
     // $('.yayextra-change-product-img-btn').on('click', function() {
     //   $('#yayextra-change-product-image').trigger('click');

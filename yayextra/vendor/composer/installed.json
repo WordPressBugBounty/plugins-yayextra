@@ -2,17 +2,17 @@
     "packages": [
         {
             "name": "yaycommerce/admin-shell",
-            "version": "v2.15.0",
-            "version_normalized": "2.15.0.0",
+            "version": "v2.15.1",
+            "version_normalized": "2.15.1.0",
             "source": {
                 "type": "git",
                 "url": "git@github.com:YayCommerce/yaycommerce-plugin-admin-shell.git",
-                "reference": "b245619283eb2353a566567b2481efcd39b90ca7"
+                "reference": "0307b1598e0998cbc79f9dfa422ae71bbd0b76e2"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/YayCommerce/yaycommerce-plugin-admin-shell/zipball/b245619283eb2353a566567b2481efcd39b90ca7",
-                "reference": "b245619283eb2353a566567b2481efcd39b90ca7",
+                "url": "https://api.github.com/repos/YayCommerce/yaycommerce-plugin-admin-shell/zipball/0307b1598e0998cbc79f9dfa422ae71bbd0b76e2",
+                "reference": "0307b1598e0998cbc79f9dfa422ae71bbd0b76e2",
                 "shasum": ""
             },
             "require": {
@@ -21,7 +21,7 @@
             "require-dev": {
                 "phpunit/phpunit": "^9.0"
             },
-            "time": "2026-11-30T04:22:38+00:00",
+            "time": "2026-12-28T06:11:03+00:00",
             "bin": [
                 "bin/yaycommerce-init",
                 "bin/yaycommerce-update",
@@ -45,7 +45,7 @@
             ],
             "description": "Shared admin shell for YayCommerce plugins: top-level menu, Licenses page, Other Plugins, Help, optional license subsystem",
             "support": {
-                "source": "https://github.com/YayCommerce/yaycommerce-plugin-admin-shell/tree/v2.15.0",
+                "source": "https://github.com/YayCommerce/yaycommerce-plugin-admin-shell/tree/v2.15.1",
                 "issues": "https://github.com/YayCommerce/yaycommerce-plugin-admin-shell/issues"
             },
             "install-path": "../yaycommerce/admin-shell"

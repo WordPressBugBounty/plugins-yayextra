@@ -18,6 +18,11 @@ final class LicenseState
     /** Stored license statuses that switch Pro features off. */
     const BLOCKING_STATUSES = ['disabled'];
     /**
+     * EDD answers that settle that the key may not be used on this site.
+     * Only these make a license check remove the stored key.
+     */
+    const KEY_REMOVING_STATUSES = ['disabled', 'revoked', 'invalid', 'missing', 'invalid_item_id', 'item_name_mismatch', 'key_mismatch', 'inactive', 'site_inactive'];
+    /**
      * Pro features may run: a key was activated on this site and has not been revoked.
      */
     public static function allows_features(string $slug): bool

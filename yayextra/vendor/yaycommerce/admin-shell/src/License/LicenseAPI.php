@@ -68,6 +68,12 @@ class LicenseAPI {
         }
     }
 
+    /**
+     * Ask EDD for the key's status.
+     *
+     * A failure without 'is_server_error' is a definitive EDD answer, and the caller may remove
+     * the key on it. Anything else (HTTP error, non-JSON body, unknown status) is a server error.
+     */
     public static function check_license( string $store_url, int $item_id, $license_key ): array {
         try {
             $url      = $store_url . '?edd_action=check_license&item_id=' . $item_id
@@ -78,13 +84,22 @@ class LicenseAPI {
                 throw new \Error( 'WP HTTP error', 1 );
             }
 
-            $response = json_decode( wp_remote_retrieve_body( $raw ) );
+            if ( 200 !== (int) wp_remote_retrieve_response_code( $raw ) ) {
+                throw new \Error( 'Unexpected HTTP status', 1 );
+            }
 
+            $response = json_decode( wp_remote_retrieve_body( $raw ) );
+            if ( ! is_object( $response ) ) {
+                throw new \Error( 'Response is not a JSON object', 1 );
+            }
+
+            $status     = is_string( $response->license ?? null ) ? $response->license : '';
+            $error_code = is_string( $response->error ?? null ) ? $response->error : '';
             if ( isset( $response->success ) && true === $response->success ) {
-                if ( 'valid' === $response->license || 'expired' === $response->license ) {
+                if ( 'valid' === $status || 'expired' === $status ) {
                     return [
                         'success'       => true,
-                        'license'       => $response->license,
+                        'license'       => $status,
                         'expires'       => $response->expires ?? null,
                         'license_limit' => $response->license_limit ?? 0,
                         'payment_id'    => $response->payment_id ?? '',
@@ -92,10 +107,15 @@ class LicenseAPI {
                     ];
                 }
             }
+
+            $definitive = array_merge( [ 'expired' ], LicenseState::KEY_REMOVING_STATUSES );
+            if ( ! in_array( $status, $definitive, true ) && ! in_array( $error_code, $definitive, true ) ) {
+                throw new \Error( 'Unknown license status', 1 );
+            }
             return [
                 'success' => false,
-                'license' => isset( $response->license ) ? (string) $response->license : '',
-                'error'   => isset( $response->error ) ? (string) $response->error : '',
+                'license' => $status,
+                'error'   => $error_code,
                 'expires' => $response->expires ?? null,
             ];
         } catch ( \Error $error ) {

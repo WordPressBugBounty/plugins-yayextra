@@ -75,6 +75,7 @@ class License
             // Expired keeps the key: features keep working, updates and support stop.
             $this->mark_expired($response);
         } elseif (empty($response['is_server_error'])) {
+            // EDD definitively rejected the key (LicenseState::KEY_REMOVING_STATUSES).
             $this->remove();
         }
         LicenseHandler::remove_site_plugin_check($this->adapter);

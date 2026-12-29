@@ -275,7 +275,8 @@ An expired license stops **updates and support**. It never switches off Pro feat
 | No key activated on this site | Off | Off |
 | Active, before the expiry date | On | On |
 | Expired (date passed, or EDD answers `expired`) | **On** | Off, with a "Renew" notice |
-| Revoked (`disabled`), wrong product, or `site_inactive` | Off (key is removed) | Off |
+| Revoked (`disabled`), unknown key, wrong product, or `site_inactive` | Off (key is removed) | Off |
+| Check inconclusive (connection error, HTTP status other than 200, non-JSON body, unknown status) | Unchanged (key is kept) | Unchanged |
 
 Gate Pro code on the adapter's static `is_licensed()`. The generated version delegates to `LicenseState::allows_features( $slug )`:
 

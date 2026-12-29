@@ -361,21 +361,20 @@ class ProductPage {
 	 * @param int     $quantity product quantity.
 	 */
 	public function validate_option_fields( $passed, $product_id, $quantity, $variation_id = 0 ) {
-		// If all options are hiden then pass
+		// Empty list: all options are hidden (or the request does not come from the form). Then no option is required,
+		// but each posted value is still validated below: the visitor controls this list.
 		$visibility_option_id_list_post =  '';
 		if ( ! empty( $_POST['yaye_visibility_option_list'] ) ) { 
 			$visibility_option_id_list_post = sanitize_text_field( wp_unslash( $_POST['yaye_visibility_option_list'] ));
 		}
-		if( empty ( $visibility_option_id_list_post ) ) {
-			return true;
-		}
+		$check_required = ! empty( $visibility_option_id_list_post );
 
 		$error_notice               = array();
 		$cart_contents              = WC()->cart->cart_contents;
 		$options_with_stock_in_cart = $this->get_options_with_stock_in_cart( $cart_contents );
 
 		// Check require of 'checkbox', 'radio', 'button', 'dropdown', 'swatches', 'file_upload' option - start.
-		$all_option = $this->get_all_option_of_product( $product_id );
+		$all_option = $check_required ? $this->get_all_option_of_product( $product_id ) : array();
 
 		if ( ! empty( $all_option ) ) {
 			foreach ( $all_option as $opt_set_id => $opt ) {
@@ -419,13 +418,31 @@ class ProductPage {
 
 		if ( ! empty( $_POST['option_field_data'] ) ) {
 			$option_field_data = Utils::sanitize_array( $_POST['option_field_data'] );
+			$postable_options  = $this->get_postable_options( $product_id );
 			foreach ( $option_field_data as $option_set_id => $option ) {
 				if ( ! empty( $option ) ) {
 					foreach ( $option as $option_id => $option_val ) {
 						$option_meta = CustomPostType::get_option( (int) $option_set_id, $option_id );
-						if ( ! empty( $option_meta ) ) {
-							$option_required = $option_meta['isRequired'];
+						// Not applied to this product, or a list posted for a text type: add_cart_item_option_data() ignores it.
+						if ( ! isset( $postable_options[ $option_set_id ][ $option_id ] ) || ( is_array( $option_val ) && ! in_array( $option_meta['type']['value'] ?? '', self::CHOICE_TYPES, true ) ) ) {
+							continue;
+						}
+						if ( ! empty( $option_meta ) && ! OptionTree::is_pro_only_type( $option_meta['type']['value'] ?? '' ) ) {
+							$option_required = $option_meta['isRequired'] && ( $check_required || ! empty( $option_val ) );
 							$option_name     = $option_meta['name'];
+
+							// A choice that is not configured (for example an old cached page): ask to choose again, do not drop it silently.
+							if ( in_array( $option_meta['type']['value'], self::CHOICE_TYPES, true ) ) {
+								// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only compared, sanitized in normalize_choice_value().
+								foreach ( (array) wp_unslash( $_POST['option_field_data'][ $option_set_id ][ $option_id ] ?? array() ) as $posted_choice ) {
+									if ( '' !== $posted_choice && ! $this->is_configured_choice( $option_meta, $posted_choice ) ) {
+										$passed = false;
+										/* translators: %s: option name. */
+										$error_notice[] = sprintf( __( '%s: the selected value is not available. Please choose again.', 'yayextra' ), $option_name );
+										break 3;
+									}
+								}
+							}
 
 							if ( $option_required ) {
 								if ( empty( $option_val ) ) {
@@ -616,6 +633,109 @@ class ProductPage {
 	}
 
 	/**
+	 * Option types whose value must be one of the configured option values.
+	 *
+	 * @var string[]
+	 */
+	const CHOICE_TYPES = array( 'checkbox', 'radio', 'button', 'button_multi', 'dropdown', 'swatches', 'swatches_multi' );
+
+	/**
+	 * Option ids that a visitor can post for a product: the options of its applied option sets.
+	 *
+	 * @param int $product_id Product id.
+	 *
+	 * @return array [ option set id ][ option id ] => option.
+	 */
+	private function get_postable_options( $product_id ) {
+		$options = $this->get_all_option_of_product( (int) $product_id );
+
+		// Grouped product: the form shows the sets of the grouped product, but its children go into the cart.
+		$form_product_id = isset( $_REQUEST['add-to-cart'] ) && is_scalar( $_REQUEST['add-to-cart'] ) ? absint( $_REQUEST['add-to-cart'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only reads which form was posted.
+		if ( $form_product_id && $form_product_id !== (int) $product_id ) {
+			$form_product = wc_get_product( $form_product_id );
+			if ( $form_product && $form_product->is_type( 'grouped' ) && in_array( (int) $product_id, array_map( 'intval', $form_product->get_children() ), true ) ) {
+				$options += $this->get_all_option_of_product( $form_product_id );
+			}
+		}
+
+		return $options;
+	}
+
+	/**
+	 * Check a posted choice value against the configured option values.
+	 *
+	 * @param array $option_meta Option.
+	 * @param mixed $value       Posted value.
+	 *
+	 * @return bool
+	 */
+	private function is_configured_choice( $option_meta, $value ) {
+		if ( ! is_scalar( $value ) || empty( $option_meta['optionValues'] ) || ! is_array( $option_meta['optionValues'] ) ) {
+			return false;
+		}
+
+		$value = Utils::normalize_choice_value( $value );
+		foreach ( $option_meta['optionValues'] as $option_value ) {
+			if ( isset( $option_value['value'] ) && Utils::normalize_choice_value( $option_value['value'] ) === $value ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Get the posted option values that are valid for a product. The caller checks the nonce.
+	 * Removes options that are not applied to the product, choices that are not configured, and values of the wrong shape.
+	 *
+	 * @param int $product_id Product id.
+	 *
+	 * @return array [ option set id ][ option id ] => string|string[].
+	 */
+	private function get_valid_posted_options( $product_id ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Nonce checked by the caller. Sanitized with map_deep and Utils::sanitize_text_field_preserve_spaces to keep intentional spaces.
+		$posted = map_deep( wp_unslash( $_POST['option_field_data'] ?? array() ), array( Utils::class, 'sanitize_text_field_preserve_spaces' ) );
+		if ( empty( $posted ) || ! is_array( $posted ) ) {
+			return array();
+		}
+
+		$result = array();
+		foreach ( $this->get_postable_options( $product_id ) as $option_set_id => $options ) {
+			if ( empty( $posted[ $option_set_id ] ) || ! is_array( $posted[ $option_set_id ] ) ) {
+				continue;
+			}
+			foreach ( $options as $option_id => $option_meta ) {
+				$value = $posted[ $option_set_id ][ $option_id ] ?? '';
+				$type  = $option_meta['type']['value'] ?? '';
+				// Pro option types are not shown in Lite: ignore a posted value for them.
+				if ( empty( $value ) || OptionTree::is_pro_only_type( $type ) ) {
+					continue;
+				}
+
+				if ( ! in_array( $type, self::CHOICE_TYPES, true ) ) {
+					if ( is_scalar( $value ) ) {
+						$result[ $option_set_id ][ $option_id ] = Utils::encode_percent_octets( $value );
+					}
+				} elseif ( is_array( $value ) ) {
+					$value = array_filter(
+						$value,
+						function ( $val ) use ( $option_meta ) {
+							return $this->is_configured_choice( $option_meta, $val );
+						}
+					);
+					if ( ! empty( $value ) ) {
+						$result[ $option_set_id ][ $option_id ] = array_values( $value );
+					}
+				} elseif ( $this->is_configured_choice( $option_meta, $value ) ) {
+					$result[ $option_set_id ][ $option_id ] = $value;
+				}
+			}
+		}
+
+		return $result;
+	}
+
+	/**
 	 * Get option field data
 	 *
 	 * @param int $product_id product id.
@@ -634,7 +754,7 @@ class ProductPage {
 					$product_price = Utils::get_price_fixed_from_currency_plugin( $product_id, $product->get_price( 'original' ), true); 
 				}
 
-				$option_field_data = Utils::sanitize_array( $_POST['option_field_data'] );
+				$option_field_data = $this->get_valid_posted_options( $product_id );
 
 				foreach ( $option_field_data as $option_set_id => $option ) {
 					if ( ! empty( $option ) ) {
@@ -708,14 +828,14 @@ class ProductPage {
 						$product_price = Utils::get_price_fixed_from_currency_plugin( $product_id, $product->get_price( 'original' ), true); 
 					}
 
-					// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized with map_deep and Utils::sanitize_text_field_preserve_spaces to keep intentional spaces.
-					$option_field_data = map_deep( wp_unslash( $_POST['option_field_data'] ), array( Utils::class, 'sanitize_text_field_preserve_spaces' ) );
+					$option_field_data = $this->get_valid_posted_options( $product_id );
 
 					foreach ( $option_field_data as $option_set_id => $option ) {
 						if ( ! empty( $option ) ) {
 							foreach ( $option as $option_id => $option_val ) {
 								$option_meta = CustomPostType::get_option( (int) $option_set_id, $option_id );
-								if ( ! empty( $option_meta ) ) {
+								// Pro option types are not shown in Lite: ignore a posted value for them.
+								if ( ! empty( $option_meta ) && ! OptionTree::is_pro_only_type( $option_meta['type']['value'] ?? '' ) ) {
 									$option_name = $option_meta['name'];
 
 									if ( ! empty( $option_val ) ) {
@@ -757,12 +877,12 @@ class ProductPage {
 					if('variable' === $product->get_type() && !empty($variation_id)) {
 						$product_variation = wc_get_product( $variation_id );
 						$product_price_original = Utils::get_price_fixed_from_currency_plugin( $variation_id, $product_variation->get_price( 'original' ), true );
-						$total_option_cost = Utils::cal_total_option_cost_on_cart_item_static( $cart_item_data['yaye_custom_option'], $product_price_original );
+						$total_option_cost = Utils::cal_total_option_cost_on_cart_item_static( $cart_item_data['yaye_custom_option'] ?? array(), $product_price_original );
 
 						$cart_item_data['yaye_product_price_original'] = $product_variation->get_price( 'original' );
 					} else {
 						$product_price_original = Utils::get_price_fixed_from_currency_plugin( $product_id, $product->get_price( 'original' ), true );
-						$total_option_cost = Utils::cal_total_option_cost_on_cart_item_static( $cart_item_data['yaye_custom_option'], $product_price_original );
+						$total_option_cost = Utils::cal_total_option_cost_on_cart_item_static( $cart_item_data['yaye_custom_option'] ?? array(), $product_price_original );
 
 						$cart_item_data['yaye_product_price_original'] = $product->get_price( 'original' );
 					}
